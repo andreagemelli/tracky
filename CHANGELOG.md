@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/andreagemelli/tracky/compare/v1.2.0...v1.3.0) (2026-12-05)
+
+
+### Miscellaneous Chores
+
+* release 1.3.0 ([23c0ed3](https://github.com/andreagemelli/tracky/commit/23c0ed385b7400b3b41c4d99fa4ade0419c58a7a))
+
 ## [1.2.0](https://github.com/andreagemelli/tracky/compare/v1.1.1...v1.2.0) (2026-12-05)
 
 
