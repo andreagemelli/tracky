@@ -314,14 +314,18 @@ struct Scene: View {
     }
 }
 
+/// SwiftUI's `State` property wrapper under another name: newer SDKs also declare a `@State` macro, and the
+/// Command Line Tools ship without the plugin that expands it, so a plain `@State` fails to build there.
+typealias ViewState = SwiftUI.State
+
 struct Companion: View {
     @ObservedObject var store: Store
     var forced: (asleep: Bool, heat: Int)? = nil   // for --preview
     var forcedCompact: Bool? = nil
     var forcedMetric: Metric? = nil
     var window: () -> NSWindow? = { nil }
-    @State private var tick = 0
-    @State private var dragStart: (mouse: NSPoint, origin: NSPoint)?
+    @ViewState private var tick = 0
+    @ViewState private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     @Environment(\.colorScheme) var scheme
     private let timer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
