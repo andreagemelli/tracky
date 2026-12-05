@@ -10,7 +10,7 @@
   <a href="https://github.com/andreagemelli/tracky/actions/workflows/ci.yml"><img src="https://github.com/andreagemelli/tracky/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/andreagemelli/tracky/releases/latest"><img src="https://img.shields.io/github/v/release/andreagemelli/tracky" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-lightgrey?logo=apple" alt="macOS 14+">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License: PolyForm Noncommercial"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0"></a>
 </p>
 
 ## Introduction
@@ -146,4 +146,4 @@ build/Tracky.app/Contents/MacOS/Tracky --selftest
 
 ## License
 
-Free for personal, research and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE): you can use, change and share Tracky, but not make money with it. Two files come from EcoLogits and stay under the [Mozilla Public License 2.0](LICENSE-MPL-2.0): `Sources/EcoLogits.swift` (the port of its method) and `Resources/models.json`. The grid factors in `Sources/Local/LlamaCpp.swift` are taken from EcoLogits' `electricity_mixes.json`.
+[Mozilla Public License 2.0](LICENSE), the same as EcoLogits, whose port (`Sources/EcoLogits.swift`) and model data (`Resources/models.json`) Tracky carries. You can use, change and share Tracky, also commercially; changes to its files must stay open under MPL-2.0. `build.sh` is adapted from claude-mascot and keeps its MIT notice. Releases up to 1.1.0 were under the PolyForm Noncommercial License 1.0.0.
