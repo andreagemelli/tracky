@@ -164,12 +164,13 @@ private let iso: ISO8601DateFormatter = {
 /// and its `queryKey: ["hub_transcript", …]` after it.
 func transcripts(_ d: [UInt8]) -> [Range<Int>] {
     func all(_ n: [UInt8]) -> [Int] { var out: [Int] = [], j = 0; while let p = find(n, d, from: j) { out.append(p); j = p + 1 }; return out }
-    let hub = key("hub_transcript"), queryKey = key("queryKey"), kinds = all(key("kind") + hub), keys = all(queryKey)
-    let old = kinds.indices.map { kinds[$0]..<($0 + 1 < kinds.count ? kinds[$0 + 1] : d.count) }
-    // An entry runs from the previous entry's queryKey to its own; the key array's header sits before the name.
+    let hub = key("hub_transcript"), queryKey = key("queryKey")
+    let keys = all(queryKey).filter { $0 + queryKey.count < d.count && d[$0 + queryKey.count] == 0x61 }   // its array, not message text
     let new = keys.indices.filter { find(hub, d, from: keys[$0] + queryKey.count, to: keys[$0] + queryKey.count + 8 + hub.count) != nil }
         .map { ($0 > 0 ? keys[$0 - 1] : 0)..<keys[$0] }
-    return old + new
+    guard new.isEmpty else { return new }
+    let kinds = all(key("kind") + hub)
+    return kinds.indices.map { kinds[$0]..<($0 + 1 < kinds.count ? kinds[$0 + 1] : d.count) }
 }
 
 /// Assistant replies in every conversation snapshot inside a value. A snapshot lists its messages, then
@@ -182,7 +183,6 @@ func desktopReplies(_ d: [UInt8]) -> [DesktopReply] {
         let s = t.lowerBound, end = t.upperBound
         var senders: [Int] = [], j = s
         while let p = find(sender, d, from: j, to: end) { senders.append(p); j = p + 1 }
-        // ponytail: one model per conversation (its current one); a mid-chat switch counts earlier replies as the new model.
         guard let last = senders.last, let model = find(key("model"), d, from: last, to: end).flatMap({ v8String(d, $0 + 7) }) else { continue }
         let effort = find(key("effort_level"), d, from: last, to: end).flatMap { v8String(d, $0 + 14) }
         for (n, p) in senders.enumerated() where find(assistant, d, from: p + sender.count, to: p + sender.count + assistant.count) != nil {
@@ -220,13 +220,12 @@ final class DesktopReader {
                   let mtime = a[.modificationDate] as? Date, mtime > cutoff, let size = a[.size] as? Int, sizes[path] != size,
                   let data = fm.contents(atPath: path) else { continue }
             sizes[path] = size
-            // ponytail: rereads the whole .log (a few MB at most) when it grows; track an offset if that ever shows up.
             let b = [UInt8](data)
             let values = path.hasSuffix(".log") ? logRecords(b).flatMap(batchValues) : path.hasSuffix(".ldb") ? tableValues(b) : [b]
             for v in values {
                 for r in desktopReplies(expand(v)) where r.done && r.date > cutoff && !seen.contains(r.id) {
                     seen.insert(r.id)
-                    guard let m = catalog[r.model] else { continue }   // EcoLogits or nothing, like every local tool
+                    guard let m = catalog[r.model] else { continue }
                     let tokens = r.chars / 4   // like the browser extension: ~4 characters per token
                     out.append(Usage(date: r.date, source: "Desktop", model: m, output: tokens, thinking: 0, effort: r.effort,
                                      impact: EcoLogits.impact(m, outputTokens: tokens)))
@@ -260,6 +259,11 @@ func desktopSelfTest() {
         + v8("dehydratedAt") + human + reply("a1", "Doing well, thanks!", done: true) + human + reply("a2", "still stream", done: false)
         + tail + entry("hub_transcript")
     precondition(desktopReplies(cache) == r, "React Query cache: \(desktopReplies(cache))")
+    // "queryKey" as message text, and a stray kind marker, must change nothing.
+    let tricky = v8("dehydratedAt") + human + reply("a1", "queryKey", done: true) + v8("kind", "hub_transcript")
+        + human + reply("a2", "still stream", done: false) + tail + entry("hub_transcript")
+    precondition(desktopReplies(tricky).map(\.id) == ["a1", "a2"], "tricky cache: \(desktopReplies(tricky))")
+    precondition(desktopReplies(v8("kind", "hub_transcript") + human + reply("a1", "Hi", done: true)).isEmpty, "no model")
 
     // The same snapshot, put by a write batch split over two log fragments.
     let batch = [UInt8](repeating: 0, count: 12) + [1, 1, 0x4b, UInt8(snapshot.count & 0x7f | 0x80), UInt8(snapshot.count >> 7)] + snapshot

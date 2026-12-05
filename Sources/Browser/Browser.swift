@@ -48,7 +48,7 @@ enum ChromeLink {
 let googlePerPrompt = Impact(energy: .exactly(0.00024), co2: .exactly(0.00003), water: .exactly(0.00026))
 
 /// Tracky's stand-in for a model EcoLogits doesn't list: the widest PUE and WUE of EcoLogits' providers,
-/// on the world-average grid. Browser only; local tools use EcoLogits or nothing.
+/// on the world-average grid.
 let unknownDataCenter: EcoLogits.DataCenter = (1.09...1.2, 0.09...0.999, 0.45829, 3.908)
 
 struct BrowserEvent: Equatable {
@@ -90,10 +90,7 @@ struct BrowserEvent: Equatable {
                          thinking: 0, effort: nil, impact: googlePerPrompt)
         default:   // any other AI chat site: EcoLogits if it knows the model, else a wide stand-in
             let source = site.replacingOccurrences(of: #"^(chat|www)\."#, with: "", options: .regularExpression)
-            if let m = candidates.lazy.compactMap({ catalog[$0] }).first, EcoLogits.providers[m.provider] != nil {
-                return estimate(m, source)
-            }
-            // ponytail: one size range for every unknown model; per-site sizes if a site is used a lot.
+            if let m = candidates.lazy.compactMap({ catalog[$0] }).first { return estimate(m, source) }
             let unknown = Model(name: model ?? "AI chat", provider: "other", total: 200...1000, active: 20...100, tps: nil, ttft: nil)
             return Usage(date: date, source: source, model: unknown, output: tokens, thinking: 0, effort: nil,
                          impact: EcoLogits.impact(unknown, outputTokens: tokens, dataCenter: unknownDataCenter))

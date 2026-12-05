@@ -41,7 +41,6 @@ enum EcoLogits {
 
     // tracers/utils.py PROVIDER_CONFIG_MAP: data-center PUE and on-site WUE (L/kWh), plus the grid of the
     // data-center country from electricity_mixes.json: CO₂ (kg/kWh) and off-site WUE (L/kWh).
-    // USA 0.3844 and 3.1321, SWE 0.03526 and 6.0315, world average (WOR) 0.45829 and 3.908.
     typealias DataCenter = (pue: ClosedRange<Double>, wue: ClosedRange<Double>, gwp: Double, offsite: Double)
     static let providers: [String: DataCenter] = [
         "anthropic": (1.09...1.14, 0.13...0.999, 0.3844, 3.1321),
@@ -61,7 +60,6 @@ enum EcoLogits {
             let n = Double(outputTokens)
             let gpuKWh = n * (gpuAlpha * exp(gpuBeta * batch) * active + gpuGamma) / 1000
             let perToken = m.tps.map { 1 / $0 } ?? (latAlpha * active + latBeta * batch + latGamma)
-            // ponytail: EcoLogits caps latency at the measured request time; Tracky never measures it (EcoLogits' default, ∞).
             let latency = n * perToken + (m.ttft ?? 0)
             let gpus = pow(2, ceil(log2(ceil(1.2 * total * quantBits / 8 / gpuMemoryGB))))
             let serverKWh = latency / 3600 * serverPowerKW * gpus / serverGPUs / batch
@@ -69,9 +67,9 @@ enum EcoLogits {
             return (serverKWh + gpus * gpuKWh, latency * hardwareKg / (lifespanSeconds * batch))
         }
         let lo = it(total: m.total.lowerBound, active: m.active.lowerBound), hi = it(total: m.total.upperBound, active: m.active.upperBound)
-        let eLo = lo.kWh * p.pue.lowerBound, eHi = hi.kWh * p.pue.upperBound   // request energy = PUE × IT energy
+        let eLo = lo.kWh * p.pue.lowerBound, eHi = hi.kWh * p.pue.upperBound
         return Impact(energy: Amount(min: eLo, max: eHi),
-                      co2: Amount(min: eLo * p.gwp + lo.embodied, max: eHi * p.gwp + hi.embodied),   // usage + embodied
+                      co2: Amount(min: eLo * p.gwp + lo.embodied, max: eHi * p.gwp + hi.embodied),
                       water: Amount(min: lo.kWh * (p.wue.lowerBound + p.pue.lowerBound * p.offsite),
                                     max: hi.kWh * (p.wue.upperBound + p.pue.upperBound * p.offsite)))
     }
@@ -118,9 +116,8 @@ struct Catalog {
     }
 }
 
-/// `Tracky --selftest`: the port must match EcoLogits 0.12.0 for 1,000 output tokens.
+/// The port must match EcoLogits 0.12.0's _llm_impacts(..., request_latency=None) for 1,000 output tokens.
 func ecoLogitsSelfTest(catalog: Catalog) {
-    // From EcoLogits 0.12.0: _llm_impacts(..., request_latency=None).energy, .gwp (usage + embodied) and .wcf.
     let expected: [(String, (Double, Double), (Double, Double), (Double, Double))] = [
         ("claude-opus-5-5", (0.0030288362569055737, 0.005868162117939842), (0.001215865843541271, 0.002307302704522844),
          (0.009847855391994979, 0.023522033688741395)),

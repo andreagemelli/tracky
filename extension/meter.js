@@ -5,7 +5,6 @@
 // response arrives in pieces, over fetch or XMLHttpRequest), then measures how much visible text the
 // page gained from the start of the stream until it settles. Overlapping streams count as one reply.
 // The model is taken from the request's "model" field when the site sends one.
-// ponytail: WebSocket chats are not seen; add a WebSocket hook if a listed site turns out to use one.
 (() => {
   const SETTLE_MS = 1500, MIN_CHARS = 20, CHARS_PER_TOKEN = 4;
   let open = false, active = 0, startLen = 0, model = null, timer;

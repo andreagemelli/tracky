@@ -46,7 +46,7 @@ func protoString(_ b: [UInt8], _ path: Int...) -> String? {
 }
 
 /// EcoLogits' model for an Antigravity model id and display name, and the effort in the name's parentheses.
-/// A model EcoLogits doesn't list yet has no estimate (nil) until EcoLogits adds it.
+/// nil when EcoLogits doesn't list the model.
 func antigravityModel(id: String, display: String, catalog: Catalog) -> (Model, effort: String?)? {
     let paren = display.range(of: #"\s*\(([^)]*)\)\s*$"#, options: .regularExpression)
     let base = paren.map { String(display[..<$0.lowerBound]) } ?? display
@@ -54,10 +54,7 @@ func antigravityModel(id: String, display: String, catalog: Catalog) -> (Model, 
         .flatMap { ["low", "medium", "high", "xhigh", "max"].contains($0) ? $0 : nil }
     let slug = base.lowercased().replacingOccurrences(of: " ", with: "-")   // "Claude Opus 4.6" → "claude-opus-4.6"
     let dashed = slug.replacingOccurrences(of: ".", with: "-")
-    for name in [id, slug, dashed, slug + "-preview"] {
-        if let m = catalog[name], EcoLogits.providers[m.provider] != nil { return (m, effort) }
-    }
-    return nil
+    return [id, slug, dashed, slug + "-preview"].lazy.compactMap { catalog[$0] }.first.map { ($0, effort) }
 }
 
 /// Reads Antigravity conversations. Re-reads a file only when it (or its WAL) changed.

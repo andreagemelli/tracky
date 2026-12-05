@@ -3,7 +3,7 @@ import Foundation
 /// One model request seen in a local log. Holds no prompt or reply text.
 struct Usage {
     let date: Date
-    let source: String   // where it ran: "Code", "Desktop", "claude.ai", "ChatGPT", "Gemini", "Search"
+    let source: String
     let model: Model
     let output, thinking: Int
     let effort: String?
