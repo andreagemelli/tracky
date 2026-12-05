@@ -3,7 +3,7 @@
 
 import Foundation
 
-// Energy, CO₂ and water per LLM request, ported from EcoLogits 0.11.3 (MPL-2.0):
+// Energy, CO₂ and water per LLM request, ported from EcoLogits 0.12.0 (MPL-2.0):
 // ecologits/impacts/llm.py for energy, ecologits/tracers/utils.py for data centers.
 // https://ecologits.ai/latest/methodology/llm_inference/
 
@@ -42,19 +42,19 @@ enum EcoLogits {
     // tracers/utils.py PROVIDER_CONFIG_MAP: data-center PUE and on-site WUE (L/kWh), plus the grid of the
     // data-center country from electricity_mixes.json: CO₂ (kg/kWh) and off-site WUE (L/kWh).
     // USA 0.3844 and 3.1321, SWE 0.03526 and 6.0315, world average (WOR) 0.45829 and 3.908.
-    static let providers: [String: (pue: ClosedRange<Double>, wue: ClosedRange<Double>, gwp: Double, offsite: Double)] = [
+    typealias DataCenter = (pue: ClosedRange<Double>, wue: ClosedRange<Double>, gwp: Double, offsite: Double)
+    static let providers: [String: DataCenter] = [
         "anthropic": (1.09...1.14, 0.13...0.999, 0.3844, 3.1321),
         "openai": (1.2...1.2, 0.569...0.569, 0.3844, 3.1321),
         "mistralai": (1.16...1.16, 0.09...0.09, 0.03526, 6.0315),
         "google_genai": (1.09...1.09, 0.999...0.999, 0.3844, 3.1321),
         "cohere": (1.09...1.09, 0.999...0.999, 0.3844, 3.1321),
         "huggingface_hub": (1.09...1.14, 0.13...0.99, 0.3844, 3.1321),
-        // Not in EcoLogits: an unknown provider gets the widest PUE and WUE range above, on the world-average grid.
-        "other": (1.09...1.2, 0.09...0.999, 0.45829, 3.908),
     ]
 
-    static func impact(_ m: Model, outputTokens: Int) -> Impact {
-        guard let p = providers[m.provider], outputTokens > 0 else { return Impact() }
+    /// `dataCenter` overrides the provider's, as EcoLogits' own `datacenter_pue` and `datacenter_wue` do.
+    static func impact(_ m: Model, outputTokens: Int, dataCenter: DataCenter? = nil) -> Impact {
+        guard let p = dataCenter ?? providers[m.provider], outputTokens > 0 else { return Impact() }
         /// IT energy of the request (kWh): GPUs plus the server's share while generating, and its
         /// embodied CO₂ (kg): the hardware's manufacturing, by the share of its life this request used.
         func it(total: Double, active: Double) -> (kWh: Double, embodied: Double) {
@@ -118,83 +118,20 @@ struct Catalog {
     }
 }
 
-/// One model request seen in a local log. Holds no prompt or reply text.
-struct Usage {
-    let date: Date
-    let source: String   // where it ran: "Code", "Desktop", "claude.ai", "ChatGPT", "Gemini", "Search"
-    let model: Model
-    let output, thinking: Int
-    let effort: String?
-    let impact: Impact
-}
-
-/// Complete lines appended to `path` since the last call; a half-written last line waits for next time.
-func newLines(_ path: String, offsets: inout [String: UInt64]) -> [Data] {
-    guard let h = FileHandle(forReadingAtPath: path) else { return [] }
-    defer { try? h.close() }
-    let start = offsets[path] ?? 0
-    try? h.seek(toOffset: start)
-    guard let data = try? h.readToEnd(), let nl = data.lastIndex(of: 0x0A) else { return [] }
-    offsets[path] = start + UInt64(nl - data.startIndex + 1)
-    return data[...nl].split(separator: 0x0A).map { Data($0) }
-}
-
-/// Reads Claude Code transcripts (~/.claude/projects/*/*.jsonl, written by the CLI and the
-/// desktop app's Code tab). Incremental: remembers how far into each file it has read.
-final class ClaudeCodeReader {
-    private let dir = NSString(string: "~/.claude/projects").expandingTildeInPath
-    private var offsets: [String: UInt64] = [:]
-    private var seen = Set<String>()   // a reply can be logged on several lines with the same message id
-    private let iso: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
-    }()
-
-    func read(since cutoff: Date, catalog: Catalog) -> [Usage] {
-        let fm = FileManager.default
-        var out: [Usage] = []
-        for project in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] {
-            let pdir = (dir as NSString).appendingPathComponent(project)
-            for file in (try? fm.contentsOfDirectory(atPath: pdir)) ?? [] where file.hasSuffix(".jsonl") {
-                let path = (pdir as NSString).appendingPathComponent(file)
-                guard let mtime = (try? fm.attributesOfItem(atPath: path))?[.modificationDate] as? Date, mtime > cutoff
-                else { continue }
-                for line in newLines(path, offsets: &offsets) {
-                    if let u = parse(line, cutoff: cutoff, catalog: catalog) { out.append(u) }
-                }
-            }
-        }
-        return out
-    }
-
-    private func parse(_ line: Data, cutoff: Date, catalog: Catalog) -> Usage? {
-        guard line.range(of: Data("\"usage\"".utf8)) != nil,
-              let d = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-              d["type"] as? String == "assistant",
-              let msg = d["message"] as? [String: Any], let usage = msg["usage"] as? [String: Any],
-              let id = msg["id"] as? String, !seen.contains(id),
-              let ts = d["timestamp"] as? String, let date = iso.date(from: ts), date > cutoff,
-              let name = msg["model"] as? String, let model = catalog[name],
-              let output = usage["output_tokens"] as? Int
-        else { return nil }
-        seen.insert(id)
-        let thinking = (usage["output_tokens_details"] as? [String: Any])?["thinking_tokens"] as? Int ?? 0
-        return Usage(date: date, source: "Code", model: model, output: output, thinking: thinking,
-                     effort: d["perTurnEffort"] as? String, impact: EcoLogits.impact(model, outputTokens: output))
-    }
-}
-
-/// `Tracky --selftest`: the port must match EcoLogits 0.11.3 for 1,000 output tokens.
-func selfTest(catalog: Catalog) {
-    // From EcoLogits 0.11.3: llm_impacts(...).energy, .gwp (usage + embodied) and .wcf for 1,000 output tokens.
+/// `Tracky --selftest`: the port must match EcoLogits 0.12.0 for 1,000 output tokens.
+func ecoLogitsSelfTest(catalog: Catalog) {
+    // From EcoLogits 0.12.0: _llm_impacts(..., request_latency=None).energy, .gwp (usage + embodied) and .wcf.
     let expected: [(String, (Double, Double), (Double, Double), (Double, Double))] = [
-        ("claude-opus-5-5", (0.003085698801768991, 0.005927633036420847), (0.0012507656738747085, 0.0023432051936748822),
-         (0.010032736340167416, 0.02376041785739516)),
-        ("claude-haiku-5-5", (5.6452841961726475e-05, 0.0001505414352996398), (2.3092516898075187e-05, 6.06522166251566e-05),
-         (0.00018354885406522662, 0.0006034326662251073)),
-        ("mistral-medium-3.5", (0.0005596380397157117, 0.0005596380397157117), (2.6930224758094356e-05, 2.6930224758094356e-05),
-         (0.0034188770292818793, 0.0034188770292818793)),
+        ("claude-opus-5-5", (0.0030288362569055737, 0.005868162117939842), (0.001215865843541271, 0.002307302704522844),
+         (0.009847855391994979, 0.023522033688741395)),
+        ("claude-haiku-5-5", (5.591273263758687e-05, 0.00014941166533721938), (2.2761020588522804e-05, 5.997017648089595e-05),
+         (0.00018179276094270534, 0.0005989040784692681)),
+        ("mistral-medium-3.5", (0.0005559242490465129, 0.0005559242490465129), (2.5998890579012443e-05, 2.5998890579012443e-05),
+         (0.0033961891619293753, 0.0033961891619293753)),
         ("gemini-2.5-flash", (0.0013224741170826063, 0.002196364997851913), (0.0005493448322367242, 0.0008852684868044457),
          (0.005354186909605737, 0.008892233555509646)),
+        ("gemini-4-hydrogen", (0.0005082634767931799, 0.0007254948747116865), (0.0002095390887044066, 0.0002930428380642805),
+         (0.0020577625065963836, 0.0029372485336321558)),
     ]
     func near(_ a: Amount, _ want: (Double, Double)) -> Bool { abs(a.min - want.0) / want.0 < 1e-9 && abs(a.max - want.1) / want.1 < 1e-9 }
     for (name, energy, co2, water) in expected {

@@ -687,7 +687,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 // MARK: - Entry
 
 let args = CommandLine.arguments
-if args.contains("--selftest") { selfTest(catalog: catalog); browserSelfTest(catalog: catalog); desktopSelfTest(); antigravitySelfTest(catalog: catalog); tipsSelfTest(); localSelfTest(); metricSelfTest(); exit(0) }
+if args.contains("--selftest") { ecoLogitsSelfTest(catalog: catalog); browserSelfTest(catalog: catalog); desktopSelfTest(); antigravitySelfTest(catalog: catalog); tipsSelfTest(); localSelfTest(); metricSelfTest(); exit(0) }
 if args.contains("--dump") {   // what Tracky sees in the last 24 h
     for (name, us) in Dictionary(grouping: Store().load(), by: { "\($0.model.name) · \($0.source)" }) {
         let i = us.reduce(Impact()) { $0 + $1.impact }

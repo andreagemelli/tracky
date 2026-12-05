@@ -47,6 +47,10 @@ enum ChromeLink {
 /// Used for every Gemini reply and AI Overview instead of an EcoLogits estimate.
 let googlePerPrompt = Impact(energy: .exactly(0.00024), co2: .exactly(0.00003), water: .exactly(0.00026))
 
+/// Tracky's stand-in for a model EcoLogits doesn't list: the widest PUE and WUE of EcoLogits' providers,
+/// on the world-average grid. Browser only; local tools use EcoLogits or nothing.
+let unknownDataCenter: EcoLogits.DataCenter = (1.09...1.2, 0.09...0.999, 0.45829, 3.908)
+
 struct BrowserEvent: Equatable {
     static let sites: Set = ["claude.ai", "chatgpt.com", "gemini.google.com", "google-ai-overview"]
     let site: String
@@ -90,7 +94,9 @@ struct BrowserEvent: Equatable {
                 return estimate(m, source)
             }
             // ponytail: one size range for every unknown model; per-site sizes if a site is used a lot.
-            return estimate(Model(name: model ?? "AI chat", provider: "other", total: 200...1000, active: 20...100, tps: nil, ttft: nil), source)
+            let unknown = Model(name: model ?? "AI chat", provider: "other", total: 200...1000, active: 20...100, tps: nil, ttft: nil)
+            return Usage(date: date, source: source, model: unknown, output: tokens, thinking: 0, effort: nil,
+                         impact: EcoLogits.impact(unknown, outputTokens: tokens, dataCenter: unknownDataCenter))
         }
     }
 }
@@ -148,12 +154,12 @@ func browserSelfTest(catalog: Catalog) {
     precondition(event(#"{"site":"claude.ai","model":"x\"; rm","tokens":9999999}"#).map { $0.model == nil && $0.tokens == 100_000 } == true,
                  "bad model and huge token count must be cleaned")
     let opus = event(#"{"site":"claude.ai","model":"claude-opus-5-5","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!
-    precondition(abs(opus.impact.water.min - 0.010032736340167416) < 1e-12, "claude.ai must use EcoLogits")
+    precondition(abs(opus.impact.water.min - 0.009847855391994979) < 1e-12, "claude.ai must use EcoLogits")
     let gpt = event(#"{"site":"chatgpt.com","model":"gpt-5-2-thinking","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!
     precondition(gpt.model.name == "gpt-5.2", "ChatGPT slug must map to EcoLogits, got \(gpt.model.name)")
     precondition(event(#"{"site":"google-ai-overview"}"#)!.usage(at: Date(), catalog: catalog)!.impact.water.min == 0.00026)
     let mistral = event(#"{"site":"chat.mistral.ai","model":"mistral-medium-3.5","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!
-    precondition(abs(mistral.impact.water.min - 0.0034188770292818793) < 1e-12 && mistral.source == "mistral.ai", "known models on other sites use EcoLogits")
+    precondition(abs(mistral.impact.water.min - 0.0033961891619293753) < 1e-12 && mistral.source == "mistral.ai", "known models on other sites use EcoLogits")
     let qwen = event(#"{"site":"chat.qwen.ai","model":"qwen3.7-plus","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!
     precondition(qwen.model.provider == "other" && qwen.impact.water.min > 0 && qwen.impact.water.max > qwen.impact.water.min, "unknown models get a range")
     print("browser selftest ok")
