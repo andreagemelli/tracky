@@ -27,7 +27,7 @@ final class Store: ObservableObject {
     @Published var hours: Double = UserDefaults.standard.object(forKey: "hours") as? Double ?? 5 {
         didSet { UserDefaults.standard.set(hours, forKey: "hours") }
     }
-    private let reader = ClaudeCodeReader(), browser = BrowserReader(), desktop = DesktopReader(), local = LocalReader(), llama = LlamaCpp()
+    private let reader = ClaudeCodeReader(), browser = BrowserReader(), desktop = DesktopReader(), antigravity = AntigravityReader(), local = LocalReader(), llama = LlamaCpp()
     private var kept: [Usage] = []   // owned by `queue` (or the caller in --dump/--preview)
     private let queue = DispatchQueue(label: "tracky.read", qos: .utility)
 
@@ -40,7 +40,7 @@ final class Store: ObservableObject {
     func load() -> [Usage] {
         let cutoff = Date().addingTimeInterval(-24 * 3600)
         kept = kept.filter { $0.date > cutoff } + reader.read(since: cutoff, catalog: catalog) + browser.read(since: cutoff, catalog: catalog)
-            + desktop.read(since: cutoff, catalog: catalog) + local.read(since: cutoff)
+            + desktop.read(since: cutoff, catalog: catalog) + antigravity.read(since: cutoff, catalog: catalog) + local.read(since: cutoff)
         return kept
     }
 
@@ -113,7 +113,7 @@ func localPer1k(_ s: Store, _ metric: Metric) -> Double {
 func tips(_ s: Store, _ metric: Metric) -> [String] {
     var out: [String] = []
     let hour = s.usages.filter { $0.date > Date().addingTimeInterval(-3600) }
-    let chats = hour.filter { $0.source != "Code" && $0.model.provider != "local" }
+    let chats = hour.filter { $0.source != "Code" && !$0.source.hasPrefix("Antigravity") && $0.model.provider != "local" }   // agents call the model per step
     if let last = s.usages.max(by: { $0.date < $1.date }) {
         // Was AI needed? Google's AI answers, many asks in an hour, or mostly short replies (quick facts).
         if last.source == "Search" {
@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 // MARK: - Entry
 
 let args = CommandLine.arguments
-if args.contains("--selftest") { selfTest(catalog: catalog); browserSelfTest(catalog: catalog); desktopSelfTest(); tipsSelfTest(); localSelfTest(); metricSelfTest(); exit(0) }
+if args.contains("--selftest") { selfTest(catalog: catalog); browserSelfTest(catalog: catalog); desktopSelfTest(); antigravitySelfTest(catalog: catalog); tipsSelfTest(); localSelfTest(); metricSelfTest(); exit(0) }
 if args.contains("--dump") {   // what Tracky sees in the last 24 h
     for (name, us) in Dictionary(grouping: Store().load(), by: { "\($0.model.name) · \($0.source)" }) {
         let i = us.reduce(Impact()) { $0 + $1.impact }

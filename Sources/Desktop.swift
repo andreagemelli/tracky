@@ -10,7 +10,7 @@ private let desktopRoot = NSString(string: "~/Library/Application Support/Claude
 private let desktopDB = desktopRoot + "/https_claude.ai_0.indexeddb.leveldb"
 private let desktopBlobs = desktopRoot + "/https_claude.ai_0.indexeddb.blob"
 
-private func varint(_ b: [UInt8], _ i: inout Int) -> Int? {
+func varint(_ b: [UInt8], _ i: inout Int) -> Int? {
     var r = 0, s = 0
     while i < b.count, s < 63 {
         let c = b[i]; i += 1
