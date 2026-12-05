@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1](https://github.com/andreagemelli/tracky/compare/v1.1.0...v1.1.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** bump GitGuardian/ggshield-action from 1.56.1 to 1.57.0 ([#8](https://github.com/andreagemelli/tracky/issues/8)) ([5c53125](https://github.com/andreagemelli/tracky/commit/5c53125b7e9a617e857c568bdd95066d59aaca59))
+* **deps:** bump github/codeql-action/analyze from 4.39.3 to 4.39.5 ([#9](https://github.com/andreagemelli/tracky/issues/9)) ([ef5116b](https://github.com/andreagemelli/tracky/commit/ef5116b8051466025a9612cb2930a15d1404b584))
+* **deps:** bump github/codeql-action/init from 4.39.3 to 4.39.5 ([#10](https://github.com/andreagemelli/tracky/issues/10)) ([fc50d66](https://github.com/andreagemelli/tracky/commit/fc50d668c417cd56c893353d6972a49e9d38de50))
+
 ## [1.1.0](https://github.com/andreagemelli/tracky/compare/v1.0.0...v1.1.0) (2026-12-05)
 
 
