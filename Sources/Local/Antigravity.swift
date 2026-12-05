@@ -46,20 +46,15 @@ func protoString(_ b: [UInt8], _ path: Int...) -> String? {
 }
 
 /// EcoLogits' model for an Antigravity model id and display name, and the effort in the name's parentheses.
-func antigravityModel(id: String, display: String, catalog: Catalog) -> (Model, effort: String?) {
+/// nil when EcoLogits doesn't list the model.
+func antigravityModel(id: String, display: String, catalog: Catalog) -> (Model, effort: String?)? {
     let paren = display.range(of: #"\s*\(([^)]*)\)\s*$"#, options: .regularExpression)
     let base = paren.map { String(display[..<$0.lowerBound]) } ?? display
     let effort = paren.map { display[$0].trimmingCharacters(in: CharacterSet(charactersIn: " ()")).lowercased() }
         .flatMap { ["low", "medium", "high", "xhigh", "max"].contains($0) ? $0 : nil }
     let slug = base.lowercased().replacingOccurrences(of: " ", with: "-")   // "Claude Opus 4.6" → "claude-opus-4.6"
     let dashed = slug.replacingOccurrences(of: ".", with: "-")
-    for name in [id, slug, dashed, slug + "-preview"] {
-        if let m = catalog[name], EcoLogits.providers[m.provider] != nil { return (m, effort) }
-    }
-    // Not in EcoLogits (Antigravity's newest Gemini): Google's data centers, an unknown size.
-    // ponytail: the same wide size range as unknown browser models; narrow it once EcoLogits lists the model.
-    return (Model(name: base.isEmpty ? id : base, provider: id.hasPrefix("gemini") ? "google_genai" : "other",
-                  total: 200...1000, active: 20...100, tps: nil, ttft: nil), effort)
+    return [id, slug, dashed, slug + "-preview"].lazy.compactMap { catalog[$0] }.first.map { ($0, effort) }
 }
 
 /// Reads Antigravity conversations. Re-reads a file only when it (or its WAL) changed.
@@ -104,7 +99,7 @@ final class AntigravityReader {
                   let secs = protoField(b, 1, 1)?.value, case let date = Date(timeIntervalSince1970: TimeInterval(secs)), date > cutoff,
                   let output = protoField(b, 9, 3)?.value, output > 0 else { return }
             seen.insert(gen)   // a generation that calls tools spans several steps, each carrying its usage
-            let (model, effort) = antigravityModel(id: m.id, display: m.display, catalog: catalog)
+            guard let (model, effort) = antigravityModel(id: m.id, display: m.display, catalog: catalog) else { return }
             out.append(Usage(date: date, source: source, model: model, output: output, thinking: protoField(b, 9, 9)?.value ?? 0,
                              effort: effort, impact: EcoLogits.impact(model, outputTokens: output)))
         }
@@ -132,10 +127,11 @@ func antigravitySelfTest(catalog: Catalog) {
     precondition(protoField(step, 9, 3)?.value == 159 && protoField(step, 9, 9)?.value == 146 && protoField(step, 1, 1)?.value == 1796123964)
     precondition(protoString(step, 12) == "gen-1" && protoField(step, 9, 7) == nil)
 
-    let (hydrogen, effort) = antigravityModel(id: "gemini-4-hydrogen", display: "Gemini 4 Hydrogen (Low)", catalog: catalog)
-    precondition(hydrogen.name == "Gemini 4 Hydrogen" && hydrogen.provider == "google_genai" && effort == "low", "unknown Gemini: \(hydrogen)")
-    precondition(antigravityModel(id: "gemini-3.5-flash-lite", display: "", catalog: catalog).0.name == "gemini-3.5-flash-lite")
+    let hydrogen = antigravityModel(id: "gemini-4-hydrogen", display: "Gemini 4 Hydrogen (Low)", catalog: catalog)
+    precondition(hydrogen?.0.provider == "google_genai" && hydrogen?.effort == "low", "Gemini 4 from EcoLogits: \(String(describing: hydrogen))")
+    precondition(antigravityModel(id: "gemini-3.5-flash-lite", display: "", catalog: catalog)?.0.name == "gemini-3.5-flash-lite")
     let opus = antigravityModel(id: "MODEL_PLACEHOLDER_M26", display: "Claude Opus 4.5 (Thinking)", catalog: catalog)
-    precondition(opus.0.provider == "anthropic" && opus.effort == nil, "Claude by display name: \(opus)")
+    precondition(opus?.0.provider == "anthropic" && opus?.effort == nil, "Claude by display name: \(String(describing: opus))")
+    precondition(antigravityModel(id: "gemini-9-unknown", display: "Gemini 9", catalog: catalog) == nil, "no estimate outside EcoLogits")
     print("antigravity selftest ok")
 }

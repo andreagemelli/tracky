@@ -3,7 +3,6 @@
 //
 // A reply counts once it has been seen growing (streaming) and then stops changing for a poll.
 // Replies that appear already complete (history, an old chat opened) are never counted.
-// ponytail: a reply that streams in under one poll interval is missed; poll faster if that matters.
 
 const POLL_MS = 1000;
 const CHARS_PER_TOKEN = 4; // common rule of thumb for English text

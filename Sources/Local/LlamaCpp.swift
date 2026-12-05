@@ -6,7 +6,6 @@ import Foundation
 
 /// Extra power this Mac draws while llama.cpp generates. Measured on a MacBook Pro M4 (Mac16,1) with
 /// LFM2.5-350M: 23.2 W generating vs 4.0 W idle, averaged over a minute of battery telemetry (Oct 2026).
-// ponytail: one figure for every model and Mac; bigger models draw more. Recalibrate per Mac if it matters.
 let localWatts = 19.2
 
 /// The grid of the Mac's region: CO₂ (kg/kWh) and water (L/kWh) from EcoLogits' electricity_mixes.json,

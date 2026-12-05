@@ -159,21 +159,31 @@ private let iso: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
 }()
 
-/// Assistant replies in every conversation snapshot (`kind: hub_transcript`) inside a value. A snapshot
-/// lists its messages, then the conversation's current model and effort.
+/// Where each conversation snapshot sits in a value. Older app versions mark it `kind: hub_transcript`
+/// before its data; newer ones (Dec 2026) keep a React Query cache, where each entry's data comes first
+/// and its `queryKey: ["hub_transcript", …]` after it.
+func transcripts(_ d: [UInt8]) -> [Range<Int>] {
+    func all(_ n: [UInt8]) -> [Int] { var out: [Int] = [], j = 0; while let p = find(n, d, from: j) { out.append(p); j = p + 1 }; return out }
+    let hub = key("hub_transcript"), queryKey = key("queryKey")
+    let keys = all(queryKey).filter { $0 + queryKey.count < d.count && d[$0 + queryKey.count] == 0x61 }   // its array, not message text
+    let new = keys.indices.filter { find(hub, d, from: keys[$0] + queryKey.count, to: keys[$0] + queryKey.count + 8 + hub.count) != nil }
+        .map { ($0 > 0 ? keys[$0 - 1] : 0)..<keys[$0] }
+    guard new.isEmpty else { return new }
+    let kinds = all(key("kind") + hub)
+    return kinds.indices.map { kinds[$0]..<($0 + 1 < kinds.count ? kinds[$0 + 1] : d.count) }
+}
+
+/// Assistant replies in every conversation snapshot inside a value. A snapshot lists its messages, then
+/// the conversation's current model and effort.
 func desktopReplies(_ d: [UInt8]) -> [DesktopReply] {
-    let marker = key("kind") + key("hub_transcript"), sender = key("sender"), assistant = key("assistant")
+    let sender = key("sender"), assistant = key("assistant")
     let textBlock = key("type") + key("text") + key("text")
     var out: [DesktopReply] = []
-    var at = find(marker, d)
-    while let s = at {
-        let end = find(marker, d, from: s + 1) ?? d.count
-        at = end < d.count ? end : nil
+    for t in transcripts(d) {
+        let s = t.lowerBound, end = t.upperBound
         var senders: [Int] = [], j = s
         while let p = find(sender, d, from: j, to: end) { senders.append(p); j = p + 1 }
-        guard let last = senders.last else { continue }
-        // ponytail: one model per conversation (its current one); a mid-chat switch counts earlier replies as the new model.
-        let model = find(key("model"), d, from: last, to: end).flatMap { v8String(d, $0 + 7) } ?? "claude-sonnet-5-5"
+        guard let last = senders.last, let model = find(key("model"), d, from: last, to: end).flatMap({ v8String(d, $0 + 7) }) else { continue }
         let effort = find(key("effort_level"), d, from: last, to: end).flatMap { v8String(d, $0 + 14) }
         for (n, p) in senders.enumerated() where find(assistant, d, from: p + sender.count, to: p + sender.count + assistant.count) != nil {
             let stop = n + 1 < senders.count ? senders[n + 1] : end
@@ -210,13 +220,12 @@ final class DesktopReader {
                   let mtime = a[.modificationDate] as? Date, mtime > cutoff, let size = a[.size] as? Int, sizes[path] != size,
                   let data = fm.contents(atPath: path) else { continue }
             sizes[path] = size
-            // ponytail: rereads the whole .log (a few MB at most) when it grows; track an offset if that ever shows up.
             let b = [UInt8](data)
             let values = path.hasSuffix(".log") ? logRecords(b).flatMap(batchValues) : path.hasSuffix(".ldb") ? tableValues(b) : [b]
             for v in values {
                 for r in desktopReplies(expand(v)) where r.done && r.date > cutoff && !seen.contains(r.id) {
                     seen.insert(r.id)
-                    guard let m = catalog[r.model] ?? catalog["claude-sonnet-5-5"] else { continue }
+                    guard let m = catalog[r.model] else { continue }
                     let tokens = r.chars / 4   // like the browser extension: ~4 characters per token
                     out.append(Usage(date: r.date, source: "Desktop", model: m, output: tokens, thinking: 0, effort: r.effort,
                                      impact: EcoLogits.impact(m, outputTokens: tokens)))
@@ -243,6 +252,18 @@ func desktopSelfTest() {
     let r = desktopReplies(snapshot)
     precondition(r.count == 2 && r[0].id == "a1" && r[0].chars == 19 && r[0].done && r[0].model == "claude-opus-5-5"
                  && r[0].effort == "medium" && !r[1].done, "desktop replies: \(r)")
+
+    // The newer React Query cache: each entry's data, then its queryKey. Code tab sessions (another key) don't count.
+    func entry(_ name: String) -> [UInt8] { v8("queryKey") + [0x61, 2, 0x49, 0] + v8(name) + v8("queryHash") }
+    let cache = v8("dehydratedAt") + human + reply("c1", "Not a chat", done: true) + entry("code-local-sessions")
+        + v8("dehydratedAt") + human + reply("a1", "Doing well, thanks!", done: true) + human + reply("a2", "still stream", done: false)
+        + tail + entry("hub_transcript")
+    precondition(desktopReplies(cache) == r, "React Query cache: \(desktopReplies(cache))")
+    // "queryKey" as message text, and a stray kind marker, must change nothing.
+    let tricky = v8("dehydratedAt") + human + reply("a1", "queryKey", done: true) + v8("kind", "hub_transcript")
+        + human + reply("a2", "still stream", done: false) + tail + entry("hub_transcript")
+    precondition(desktopReplies(tricky).map(\.id) == ["a1", "a2"], "tricky cache: \(desktopReplies(tricky))")
+    precondition(desktopReplies(v8("kind", "hub_transcript") + human + reply("a1", "Hi", done: true)).isEmpty, "no model")
 
     // The same snapshot, put by a write batch split over two log fragments.
     let batch = [UInt8](repeating: 0, count: 12) + [1, 1, 0x4b, UInt8(snapshot.count & 0x7f | 0x80), UInt8(snapshot.count >> 7)] + snapshot
