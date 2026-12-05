@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/andreagemelli/tracky/compare/v1.1.1...v1.2.0) (2026-12-05)
+
+
+### Features
+
+* track Antigravity (desktop app and agy CLI) ([#12](https://github.com/andreagemelli/tracky/issues/12)) ([53ad22b](https://github.com/andreagemelli/tracky/commit/53ad22b08e80c98d62c9ad1520441667f8b11fba))
+
 ## [1.1.1](https://github.com/andreagemelli/tracky/compare/v1.1.0...v1.1.1) (2026-12-05)
 
 
