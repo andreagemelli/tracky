@@ -9,7 +9,7 @@ import SQLite3
 // Only counts and model names are read. No text is kept.
 
 private let antigravityDirs = [("~/.gemini/antigravity/conversations", "Antigravity"),
-                               ("~/.gemini/antigravity-cli/conversations", "Antigravity CLI")]
+                               ("~/.gemini/antigravity-cli/conversations", "agy")]
 
 /// Protobuf wire format, just enough to walk it: each field's number, and its varint value or byte range in `b`.
 func protoFields(_ b: [UInt8], _ r: Range<Int>) -> [(num: Int, value: Int, range: Range<Int>)] {

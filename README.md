@@ -42,7 +42,7 @@ Tracky appears in the menu bar and as a card on your desktop, and opens at login
 
 - **Claude Code**, in the terminal and in the Claude desktop app's Code tab.
 - **Claude desktop app chats**, read from the app's local storage. Token counts are estimated from reply length.
-- **Antigravity**, Google's agent app and its `agy` CLI: exact model and token counts from its local conversations. Models EcoLogits doesn't list yet, such as Antigravity's newest Gemini, get a wide size range.
+- **Antigravity**, Google's agent app and its `agy` CLI (shown as *agy*): exact model and token counts from its local conversations. Models EcoLogits doesn't list yet, such as Antigravity's newest Gemini, get a wide size range.
 - **llama.cpp**, when `llama-server` runs with `--metrics` on its default port.
 
 ### Browser tracking (optional, Chrome only)
@@ -77,7 +77,7 @@ Tracky may work with more than this, but only what's marked *tested* has been ch
 |---|---|---|
 | Claude Code | its local logs: exact model and token counts | tested |
 | Claude desktop app chat | its local storage: model, and tokens estimated from reply length | tested |
-| Antigravity (app and CLI) | its local conversations: model, effort and token counts | tested |
+| Antigravity app and its `agy` CLI | its local conversations: model, effort and token counts | tested |
 | llama.cpp | its metrics: exact tokens and generation time | tested |
 | claude.ai, ChatGPT, Qwen, Z.ai, Google AI Overviews and AI Mode (Chrome) | the extension | tested |
 | Gemini, DeepSeek, Le Chat, Perplexity, Grok, Kimi, Copilot, HuggingChat, Poe (Chrome) | the extension | built, not confirmed |

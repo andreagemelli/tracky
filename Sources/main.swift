@@ -113,7 +113,7 @@ func localPer1k(_ s: Store, _ metric: Metric) -> Double {
 func tips(_ s: Store, _ metric: Metric) -> [String] {
     var out: [String] = []
     let hour = s.usages.filter { $0.date > Date().addingTimeInterval(-3600) }
-    let chats = hour.filter { $0.source != "Code" && !$0.source.hasPrefix("Antigravity") && $0.model.provider != "local" }   // agents call the model per step
+    let chats = hour.filter { $0.source != "Code" && !["Antigravity", "agy"].contains($0.source) && $0.model.provider != "local" }   // agents call the model per step
     if let last = s.usages.max(by: { $0.date < $1.date }) {
         // Was AI needed? Google's AI answers, many asks in an hour, or mostly short replies (quick facts).
         if last.source == "Search" {
