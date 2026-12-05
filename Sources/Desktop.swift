@@ -159,16 +159,27 @@ private let iso: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
 }()
 
-/// Assistant replies in every conversation snapshot (`kind: hub_transcript`) inside a value. A snapshot
-/// lists its messages, then the conversation's current model and effort.
+/// Where each conversation snapshot sits in a value. Older app versions mark it `kind: hub_transcript`
+/// before its data; newer ones (Dec 2026) keep a React Query cache, where each entry's data comes first
+/// and its `queryKey: ["hub_transcript", …]` after it.
+func transcripts(_ d: [UInt8]) -> [Range<Int>] {
+    func all(_ n: [UInt8]) -> [Int] { var out: [Int] = [], j = 0; while let p = find(n, d, from: j) { out.append(p); j = p + 1 }; return out }
+    let hub = key("hub_transcript"), queryKey = key("queryKey"), kinds = all(key("kind") + hub), keys = all(queryKey)
+    let old = kinds.indices.map { kinds[$0]..<($0 + 1 < kinds.count ? kinds[$0 + 1] : d.count) }
+    // An entry runs from the previous entry's queryKey to its own; the key array's header sits before the name.
+    let new = keys.indices.filter { find(hub, d, from: keys[$0] + queryKey.count, to: keys[$0] + queryKey.count + 8 + hub.count) != nil }
+        .map { ($0 > 0 ? keys[$0 - 1] : 0)..<keys[$0] }
+    return old + new
+}
+
+/// Assistant replies in every conversation snapshot inside a value. A snapshot lists its messages, then
+/// the conversation's current model and effort.
 func desktopReplies(_ d: [UInt8]) -> [DesktopReply] {
-    let marker = key("kind") + key("hub_transcript"), sender = key("sender"), assistant = key("assistant")
+    let sender = key("sender"), assistant = key("assistant")
     let textBlock = key("type") + key("text") + key("text")
     var out: [DesktopReply] = []
-    var at = find(marker, d)
-    while let s = at {
-        let end = find(marker, d, from: s + 1) ?? d.count
-        at = end < d.count ? end : nil
+    for t in transcripts(d) {
+        let s = t.lowerBound, end = t.upperBound
         var senders: [Int] = [], j = s
         while let p = find(sender, d, from: j, to: end) { senders.append(p); j = p + 1 }
         guard let last = senders.last else { continue }
@@ -243,6 +254,13 @@ func desktopSelfTest() {
     let r = desktopReplies(snapshot)
     precondition(r.count == 2 && r[0].id == "a1" && r[0].chars == 19 && r[0].done && r[0].model == "claude-opus-5-5"
                  && r[0].effort == "medium" && !r[1].done, "desktop replies: \(r)")
+
+    // The newer React Query cache: each entry's data, then its queryKey. Code tab sessions (another key) don't count.
+    func entry(_ name: String) -> [UInt8] { v8("queryKey") + [0x61, 2, 0x49, 0] + v8(name) + v8("queryHash") }
+    let cache = v8("dehydratedAt") + human + reply("c1", "Not a chat", done: true) + entry("code-local-sessions")
+        + v8("dehydratedAt") + human + reply("a1", "Doing well, thanks!", done: true) + human + reply("a2", "still stream", done: false)
+        + tail + entry("hub_transcript")
+    precondition(desktopReplies(cache) == r, "React Query cache: \(desktopReplies(cache))")
 
     // The same snapshot, put by a write batch split over two log fragments.
     let batch = [UInt8](repeating: 0, count: 12) + [1, 1, 0x4b, UInt8(snapshot.count & 0x7f | 0x80), UInt8(snapshot.count >> 7)] + snapshot
