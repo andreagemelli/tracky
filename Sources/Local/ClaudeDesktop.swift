@@ -182,9 +182,8 @@ func desktopReplies(_ d: [UInt8]) -> [DesktopReply] {
         let s = t.lowerBound, end = t.upperBound
         var senders: [Int] = [], j = s
         while let p = find(sender, d, from: j, to: end) { senders.append(p); j = p + 1 }
-        guard let last = senders.last else { continue }
         // ponytail: one model per conversation (its current one); a mid-chat switch counts earlier replies as the new model.
-        let model = find(key("model"), d, from: last, to: end).flatMap { v8String(d, $0 + 7) } ?? "claude-sonnet-5-5"
+        guard let last = senders.last, let model = find(key("model"), d, from: last, to: end).flatMap({ v8String(d, $0 + 7) }) else { continue }
         let effort = find(key("effort_level"), d, from: last, to: end).flatMap { v8String(d, $0 + 14) }
         for (n, p) in senders.enumerated() where find(assistant, d, from: p + sender.count, to: p + sender.count + assistant.count) != nil {
             let stop = n + 1 < senders.count ? senders[n + 1] : end
@@ -227,7 +226,7 @@ final class DesktopReader {
             for v in values {
                 for r in desktopReplies(expand(v)) where r.done && r.date > cutoff && !seen.contains(r.id) {
                     seen.insert(r.id)
-                    guard let m = catalog[r.model] ?? catalog["claude-sonnet-5-5"] else { continue }
+                    guard let m = catalog[r.model] else { continue }   // EcoLogits or nothing, like every local tool
                     let tokens = r.chars / 4   // like the browser extension: ~4 characters per token
                     out.append(Usage(date: r.date, source: "Desktop", model: m, output: tokens, thinking: 0, effort: r.effort,
                                      impact: EcoLogits.impact(m, outputTokens: tokens)))
