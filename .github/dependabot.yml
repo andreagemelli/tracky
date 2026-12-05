@@ -8,3 +8,6 @@ updates:
     commit-message:
       prefix: fix   # "fix(deps): ..." so Release Please cuts a patch release
       include: scope
+    groups:
+      codeql-action:   # init and analyze must run the same version, or CodeQL fails
+        patterns: ["github/codeql-action*"]
