@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/andreagemelli/tracky/compare/v1.4.0...v1.4.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* harden reading and the llama.cpp check after the privacy review ([#23](https://github.com/andreagemelli/tracky/issues/23)) ([a200ed2](https://github.com/andreagemelli/tracky/commit/a200ed2174ea6b578914fa262ad2f6bd9c687691))
+
 ## [1.4.0](https://github.com/andreagemelli/tracky/compare/v1.3.0...v1.4.0) (2026-12-06)
 
 
