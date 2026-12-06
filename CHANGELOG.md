@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.3](https://github.com/andreagemelli/tracky/compare/v1.4.2...v1.4.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* give Tracky.app its pixel-drop icon ([#27](https://github.com/andreagemelli/tracky/issues/27)) ([221fe82](https://github.com/andreagemelli/tracky/commit/221fe82d5a34f7f04dd4f2d8a1016dd3924aed81))
+
 ## [1.4.2](https://github.com/andreagemelli/tracky/compare/v1.4.1...v1.4.2) (2026-12-06)
 
 
