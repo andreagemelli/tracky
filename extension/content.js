@@ -40,7 +40,6 @@ const SITES = {
 };
 
 function report(event) {
-  console.debug("[tracky]", event);
   chrome.runtime.sendMessage(event).catch(() => {});
 }
 
@@ -93,7 +92,13 @@ if (location.hostname === "www.google.com") watchSearch();
 else if (SITES[location.hostname]) watchReplies(location.hostname, SITES[location.hostname]);
 else {
   // Any other listed AI site: meter.js (in the page) measures replies; pass its events on.
+  // meter.js runs in the page's own world, so any page script can post here too: rebuild the event from
+  // checked values only. The site is always this page's host, never what the message says.
   window.addEventListener("message", (e) => {
-    if (e.source === window && e.data?.tracky) report(e.data.tracky);
+    const t = e.source === window && e.data?.tracky;
+    if (!t || typeof t !== "object") return;
+    const model = typeof t.model === "string" && /^[a-z0-9.-]{1,64}$/.test(t.model) ? t.model : null;
+    const tokens = Number.isInteger(t.tokens) ? Math.min(Math.max(t.tokens, 0), 100000) : 0;
+    report({ site: location.hostname, model, tokens });
   });
 }

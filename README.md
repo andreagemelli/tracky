@@ -130,7 +130,7 @@ For scale, 1,000 output tokens from Opus 5.5 are about 3.0–5.9 Wh, 1.2–2.3 g
 
 ### Privacy
 
-Tracky stores only which model ran, when, and how many tokens it produced; never prompts or replies. Its only network request goes to a llama.cpp server on your own Mac. The browser extension sends Tracky the site, the model and a token count, never the text. Browser and local events are kept in `~/Library/Application Support/Tracky/`.
+Tracky stores only which model ran, when, and how many tokens it produced; never prompts or replies. Its only network request asks a llama.cpp server on your own Mac (127.0.0.1:8080) for its counters, with no cache, no cookies and no redirects. The browser extension sends Tracky the site, the model and a token count, never the text. Browser and local events are kept in `~/Library/Application Support/Tracky/`.
 
 ### For developers
 

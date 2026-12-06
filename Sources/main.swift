@@ -30,8 +30,15 @@ final class Store: ObservableObject {
     private let reader = ClaudeCodeReader(), browser = BrowserReader(), desktop = DesktopReader(), antigravity = AntigravityReader(), codex = CodexReader(), local = LocalReader(), llama = LlamaCpp()
     private var kept: [Usage] = []   // owned by `queue` (or the caller in --dump/--preview)
     private let queue = DispatchQueue(label: "tracky.read", qos: .utility)
+    private let llamaQueue = DispatchQueue(label: "tracky.llama", qos: .utility)
 
     func start() {
+        ChromeLink.repair()
+        pruneLog(browserLog); pruneLog(localLog)
+        // Up to 1.4.0 the llama.cpp check went through the shared URL session, which cached its answers on disk.
+        for dir in ["~/Library/Caches/local.tracky", "~/Library/HTTPStorages/local.tracky"] {
+            try? FileManager.default.removeItem(atPath: NSString(string: dir).expandingTildeInPath)
+        }
         refresh()
         Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
     }
@@ -45,8 +52,8 @@ final class Store: ObservableObject {
     }
 
     private func refresh() {
+        llamaQueue.async { [llama] in llama.poll() }   // its new lines are read on the next refresh
         queue.async { [self] in
-            llama.poll()
             let all = load()
             DispatchQueue.main.async { self.usages = all; self.refreshLink() }
         }

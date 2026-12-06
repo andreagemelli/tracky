@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads Claude Code transcripts (~/.claude/projects/*/*.jsonl, written by the CLI and the
+/// Reads Claude Code transcripts (~/.claude/projects/**/*.jsonl, written by the CLI and the
 /// desktop app's Code tab). Incremental: remembers how far into each file it has read.
 final class ClaudeCodeReader {
     private let dir = NSString(string: "~/.claude/projects").expandingTildeInPath
@@ -13,9 +13,10 @@ final class ClaudeCodeReader {
     func read(since cutoff: Date, catalog: Catalog) -> [Usage] {
         let fm = FileManager.default
         var out: [Usage] = []
+        // Sessions sit in <project>/*.jsonl, their subagents in <project>/<session>/subagents/**.
         for project in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] {
             let pdir = (dir as NSString).appendingPathComponent(project)
-            for file in (try? fm.contentsOfDirectory(atPath: pdir)) ?? [] where file.hasSuffix(".jsonl") {
+            for file in fm.enumerator(atPath: pdir)?.compactMap({ $0 as? String }) ?? [] where file.hasSuffix(".jsonl") {
                 let path = (pdir as NSString).appendingPathComponent(file)
                 guard let mtime = (try? fm.attributesOfItem(atPath: path))?[.modificationDate] as? Date, mtime > cutoff
                 else { continue }

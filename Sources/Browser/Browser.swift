@@ -15,6 +15,14 @@ enum ChromeLink {
     static let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome")
 
     static var connected: Bool { FileManager.default.fileExists(atPath: manifest) }
+    /// The manifest names this app's executable; after the app moves (to /Applications, say) it points nowhere.
+    static var stale: Bool {
+        guard let data = FileManager.default.contents(atPath: manifest),
+              let path = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["path"] as? String else { return false }
+        return path != Bundle.main.executablePath
+    }
+    /// At launch: point an existing link at this copy of the app.
+    static func repair() { if connected && stale { connect() } }
     /// The extension checks in each time Chrome starts it; a day of silence means it is gone or Chrome is unused.
     static var extensionSeen: Bool {
         guard let d = (try? FileManager.default.attributesOfItem(atPath: checkIn))?[.modificationDate] as? Date else { return false }
@@ -61,10 +69,10 @@ struct BrowserEvent: Equatable {
     /// model id and a sane token count. Anything else is dropped.
     init?(json: Data) {
         guard let d = try? JSONSerialization.jsonObject(with: json) as? [String: Any], let site = d["site"] as? String,
-              Self.sites.contains(site) || site.range(of: #"^[a-z0-9-]+(\.[a-z0-9-]+)+$"#, options: .regularExpression) != nil,
+              Self.sites.contains(site) || site.range(of: #"^[a-z0-9-]+(\.[a-z0-9-]+)+\z"#, options: .regularExpression) != nil,
               site.count <= 64 else { return nil }
         self.site = site
-        model = (d["model"] as? String).flatMap { $0.range(of: #"^[a-z0-9.\-]{1,64}$"#, options: .regularExpression) != nil ? $0 : nil }
+        model = (d["model"] as? String).flatMap { $0.range(of: #"^[a-z0-9.\-]{1,64}\z"#, options: .regularExpression) != nil ? $0 : nil }
         tokens = min(max(d["tokens"] as? Int ?? 0, 0), 100_000)
     }
 
@@ -119,13 +127,7 @@ func runNativeHost() -> Never {
 
     var line: [String: Any] = ["ts": ISO8601DateFormatter().string(from: Date()), "site": e.site, "tokens": e.tokens]
     line["model"] = e.model
-    if !fm.fileExists(atPath: browserLog) { fm.createFile(atPath: browserLog, contents: nil) }
-    guard let data = try? JSONSerialization.data(withJSONObject: line), let h = FileHandle(forWritingAtPath: browserLog)
-    else { reply(false); exit(0) }
-    h.seekToEndOfFile()
-    h.write(data + Data([0x0A]))
-    try? h.close()
-    reply(true)
+    reply(appendLine(line, to: browserLog))
     exit(0)
 }
 
@@ -150,6 +152,7 @@ func browserSelfTest(catalog: Catalog) {
                  "anything but a host name must be dropped")
     precondition(event(#"{"site":"claude.ai","model":"x\"; rm","tokens":9999999}"#).map { $0.model == nil && $0.tokens == 100_000 } == true,
                  "bad model and huge token count must be cleaned")
+    precondition(event(#"{"site":"claude.ai\n","tokens":5}"#) == nil, "a trailing newline must not pass as a host name")
     let opus = event(#"{"site":"claude.ai","model":"claude-opus-5-5","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!
     precondition(abs(opus.impact.water.min - 0.009847855391994979) < 1e-12, "claude.ai must use EcoLogits")
     let gpt = event(#"{"site":"chatgpt.com","model":"gpt-5-2-thinking","tokens":1000}"#)!.usage(at: Date(), catalog: catalog)!

@@ -15,7 +15,7 @@ func varint(_ b: [UInt8], _ i: inout Int) -> Int? {
     while i < b.count, s < 63 {
         let c = b[i]; i += 1
         r |= Int(c & 0x7f) << s; s += 7
-        if c < 0x80 { return r }
+        if c < 0x80 { return r <= 1 << 48 ? r : nil }   // bounded, so `i + n` checks never overflow
     }
     return nil
 }
