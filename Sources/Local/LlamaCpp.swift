@@ -35,9 +35,10 @@ final class LlamaCpp {
         let seconds = (m["llamacpp:tokens_predicted_seconds_total"] ?? 0) + (m["llamacpp:prompt_seconds_total"] ?? 0)
         defer { last = (tokens, seconds) }
         guard let prev = last ?? (everDown ? (0, 0) : nil) else { return }   // already running at launch: baseline only
-        let restarted = tokens < prev.tokens
+        let restarted = tokens < prev.tokens || seconds < prev.seconds
         let dTokens = restarted ? tokens : tokens - prev.tokens, dSeconds = restarted ? seconds : seconds - prev.seconds
-        guard dTokens > 0 else { return }
+        // Whatever answers on :8080 is untrusted: a non-finite or absurd number must not crash Tracky.
+        guard dTokens > 0, dTokens < 1e12, dSeconds.isFinite, dSeconds >= 0, dSeconds < 1e7 else { return }
 
         let model = get("props").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             .flatMap { $0["model_path"] as? String }
@@ -58,28 +59,31 @@ final class LlamaCpp {
         return out
     }
 
+    /// No cache, no cookies, no redirects and a hard 2 s limit: the answer stays in memory, and a server on :8080
+    /// can neither send Tracky elsewhere nor hold it up.
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil; c.httpCookieStorage = nil; c.httpShouldSetCookies = false
+        c.timeoutIntervalForRequest = 1; c.timeoutIntervalForResource = 2
+        return URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
+    }()
+
     private func get(_ path: String) -> Data? {
-        var req = URLRequest(url: Self.base.appendingPathComponent(path), timeoutInterval: 1)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
         let done = DispatchSemaphore(value: 0)
         var out: Data?
-        URLSession.shared.dataTask(with: req) { data, res, _ in
-            if (res as? HTTPURLResponse)?.statusCode == 200 { out = data }
+        session.dataTask(with: Self.base.appendingPathComponent(path)) { data, res, _ in
+            if (res as? HTTPURLResponse)?.statusCode == 200, (data?.count ?? 0) < 1_000_000 { out = data }
             done.signal()
         }.resume()
-        done.wait()
+        _ = done.wait(timeout: .now() + 3)
         return out
     }
 }
 
-func appendLine(_ obj: [String: Any], to path: String) {
-    let fm = FileManager.default
-    try? fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-    if !fm.fileExists(atPath: path) { fm.createFile(atPath: path, contents: nil) }
-    guard let data = try? JSONSerialization.data(withJSONObject: obj), let h = FileHandle(forWritingAtPath: path) else { return }
-    h.seekToEndOfFile()
-    h.write(data + Data([0x0A]))
-    try? h.close()
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+
 }
 
 /// Impact of one stretch of local generation.
