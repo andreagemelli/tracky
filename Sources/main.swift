@@ -588,6 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let m = store.metric
+        menu.addItem(.sectionHeader(title: "Consumption"))
         menu.addItem(row("\(m.name) · last \(Int(store.hours))h", "≈ " + m.fmt(store.total.mid), bold: true))
         menu.addItem(row(others(m, store.impact), ""))
         menu.addItem(.separator())
@@ -597,13 +598,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(row("💡 " + tips(store, m)[0], ""))
         menu.addItem(.separator())
 
+        menu.addItem(.sectionHeader(title: "Settings"))
         let browser = NSMenuItem(title: store.browserOn ? "Browser tracking: on" : "Browser tracking: off · Set up…",
                                  action: #selector(openBrowserSetup), keyEquivalent: "")
         browser.target = self
         browser.image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
         menu.addItem(browser)
-        menu.addItem(.separator())
-
         let track = NSMenuItem(title: "Track", action: nil, keyEquivalent: "")
         track.submenu = NSMenu()
         for (i, metric) in Metric.allCases.enumerated() {
@@ -630,11 +630,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let login = NSMenuItem(title: "Open at login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self; login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-        let how = NSMenuItem(title: "How is this estimated?", action: #selector(openMethodology), keyEquivalent: "")
-        how.target = self; how.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
-        menu.addItem(how)
+        menu.addItem(.separator())
+
+        menu.addItem(.sectionHeader(title: "Project"))
+        menu.addItem(link("How is it estimated?", "questionmark.circle", "\(repo)#how-its-estimated"))
+        menu.addItem(link("Report an issue", "ladybug", "\(repo)/issues"))
+        menu.addItem(.separator())
+
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        let footer = row("Tracky \(version)", "")
+        footer.isEnabled = false
+        menu.addItem(footer)
         menu.addItem(NSMenuItem(title: "Quit Tracky", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q"))
     }
+
+    private let repo = "https://github.com/andreagemelli/tracky"
+
+    /// A clickable line that opens a web page, marked ↗ on the right.
+    private func link(_ title: String, _ symbol: String, _ url: String) -> NSMenuItem {
+        let i = row(title, "↗")
+        i.action = #selector(openLink(_:)); i.target = self; i.representedObject = URL(string: url)
+        i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return i
+    }
+    @objc func openLink(_ sender: NSMenuItem) { if let u = sender.representedObject as? URL { NSWorkspace.shared.open(u) } }
 
     /// A read-only line with the value right-aligned.
     private func row(_ left: String, _ right: String, bold: Bool = false) -> NSMenuItem {
@@ -649,8 +668,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func setHours(_ sender: NSMenuItem) { store.hours = Double(sender.tag) }
     @objc func setMetric(_ sender: NSMenuItem) { store.metric = Metric.allCases[sender.tag] }
-    /// EcoLogits' methodology, behind every cloud estimate.
-    @objc func openMethodology() { NSWorkspace.shared.open(URL(string: "https://ecologits.ai/latest/methodology/")!) }
     @objc func toggleLogin() {
         let s = SMAppService.mainApp
         try? s.status == .enabled ? s.unregister() : s.register()
@@ -754,6 +771,7 @@ if let i = args.firstIndex(of: "--shots"), i + 1 < args.count {   // render the 
     }
     func divider() -> some View { Divider().padding(.horizontal, 10).padding(.vertical, 4) }
     let menu = VStack(alignment: .leading, spacing: 0) {
+        menuRow("Consumption", dim: true)
         menuRow("\(m.name) · last \(Int(store.hours))h", "≈ " + m.fmt(m.of(store.impact).mid), bold: true)
         menuRow(others(m, store.impact), dim: true)
         divider()
@@ -761,11 +779,15 @@ if let i = args.firstIndex(of: "--shots"), i + 1 < args.count {   // render the 
         divider()
         menuRow("💡 " + tips(store, m)[0])
         divider()
+        menuRow("Settings", dim: true)
         menuRow("🌐  Browser tracking: on")
-        divider()
         menuRow("Track", sub: true); menuRow("Period", sub: true)
         menuRow("Show on desktop", check: true); menuRow("Minimal card"); menuRow("Open at login", check: true)
-        menuRow("How is this estimated?"); menuRow("Quit Tracky", "⌘Q")
+        divider()
+        menuRow("Project", dim: true)
+        menuRow("How is it estimated?", "↗"); menuRow("Report an issue", "↗")
+        divider()
+        menuRow("Tracky " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"), dim: true); menuRow("Quit Tracky", "⌘Q")
     }
     .padding(.vertical, 5).frame(width: 330)
     .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.97, opacity: 0.94)))
@@ -796,7 +818,7 @@ if let i = args.firstIndex(of: "--shots"), i + 1 < args.count {   // render the 
         menu.offset(x: 1200 - 330 - 150, y: 34)
         menuBar
     }
-    .frame(width: 1200, height: 540).clipped().environment(\.colorScheme, .light)
+    .frame(width: 1200, height: 650).clipped().environment(\.colorScheme, .light)
     save("desktop", desktop)
     exit(0)
 }
