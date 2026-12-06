@@ -32,6 +32,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Pin the target: swiftc otherwise defaults to the newest macOS its SDK knows, which may be newer than this Mac.
 swiftc -O -target "$(uname -m)-apple-macos14.0" -o "$APP/Contents/MacOS/Tracky" Sources/*.swift Sources/*/*.swift -framework Cocoa -framework SwiftUI -framework ServiceManagement
 cp Resources/models.json "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"   # the pixel drop, so Finder and the Dock show Tracky
 cp -R extension "$APP/Contents/Resources/"   # Chrome loads it from here, via the card's setup
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -41,6 +42,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>local.tracky</string>
   <key>CFBundleExecutable</key><string>Tracky</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>1.4.2</string> <!-- x-release-please-version -->
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
