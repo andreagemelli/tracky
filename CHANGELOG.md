@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/andreagemelli/tracky/compare/v1.4.1...v1.4.2) (2026-12-06)
+
+
+### Continuous Integration
+
+* attach a universal Tracky.dmg to each release ([#25](https://github.com/andreagemelli/tracky/issues/25)) ([3d42eed](https://github.com/andreagemelli/tracky/commit/3d42eedf9c990dfbc1826034384fa683555f311d))
+
 ## [1.4.1](https://github.com/andreagemelli/tracky/compare/v1.4.0...v1.4.1) (2026-12-06)
 
 
