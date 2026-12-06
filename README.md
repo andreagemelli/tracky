@@ -49,6 +49,7 @@ Works out of the box:
 
 - **Claude Code**, in the terminal and in the Claude desktop app's Code tab.
 - **Claude desktop app chats**, read from the app's local storage. Token counts are estimated from reply length.
+- **ChatGPT desktop app** and the **Codex** CLI: exact model, effort and token counts from their local threads.
 - **Antigravity**, Google's agent app and its `agy` CLI (shown as *agy*): exact model and token counts from its local conversations.
 - **llama.cpp**, when `llama-server` runs with `--metrics` on its default port.
 
@@ -84,6 +85,8 @@ Tracky may work with more than this, but only what's marked *tested* has been ch
 |---|---|---|---|
 | Local | Claude Code | its local logs: exact model and token counts | tested |
 | Local | Claude desktop app chat | its local storage: model, and tokens estimated from reply length | tested |
+| Local | ChatGPT desktop app | its local threads: model, effort and token counts | tested |
+| Local | Codex CLI | the same threads, shown as *Codex* | tested |
 | Local | Antigravity app and its `agy` CLI | its local conversations: model, effort and token counts | tested |
 | Local | llama.cpp | its metrics: exact tokens and generation time | tested |
 | Browser | claude.ai, ChatGPT, Qwen, Z.ai, Google AI Overviews and AI Mode (Chrome) | the extension | tested |
@@ -96,7 +99,7 @@ All cloud estimates use [EcoLogits](https://ecologits.ai/latest/methodology/llm_
 
 **Local** uses EcoLogits and nothing else:
 
-- **Claude Code, Claude desktop chats, Antigravity:** EcoLogits, for the model in the log. A model EcoLogits doesn't list yet isn't counted until it does.
+- **Claude Code, Claude desktop chats, ChatGPT desktop app, Codex, Antigravity:** EcoLogits, for the model in the log. A model EcoLogits doesn't list yet isn't counted until it does.
 - **Claude desktop chats** don't store token counts, so they're turned into tokens at about 4 characters per token.
 - **Local models (llama.cpp)** aren't something EcoLogits covers: generation time × the Mac's extra power while generating, on your region's grid (CO₂ and water per kWh from EcoLogits' electricity mixes). The 19.2 W figure was measured on a MacBook Pro M4 (23.2 W generating, 4.0 W idle) and is used for every Mac for now.
 
