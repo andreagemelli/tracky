@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/andreagemelli/tracky/compare/v1.3.0...v1.4.0) (2026-12-06)
+
+
+### Features
+
+* group the menu into Consumption, Settings and Project, add repo links and version ([#20](https://github.com/andreagemelli/tracky/issues/20)) ([d45a4ec](https://github.com/andreagemelli/tracky/commit/d45a4ec6269d44833ffe75288676eba3a3b961c7))
+* track the ChatGPT desktop app and Codex CLI ([#21](https://github.com/andreagemelli/tracky/issues/21)) ([094f826](https://github.com/andreagemelli/tracky/commit/094f826ff53b657073976a7333b7ee7aec244194))
+
 ## [1.3.0](https://github.com/andreagemelli/tracky/compare/v1.2.0...v1.3.0) (2026-12-05)
 
 
